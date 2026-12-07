@@ -98,7 +98,7 @@ document.addEventListener('submit', async e => {
   e.preventDefault();
   if (e.target.id === 'login') {
     const f = e.target, { error } = await S.auth.signInWithPassword({ email: f.e.value, password: f.p.value });
-    return error ? toast('Connexion impossible') : init();
+   return error ? toast(error.message) : init();
   }
   const i = e.target.querySelector('input'), v = i.value; i.value = ''; i.blur();
   await add('✔️', v, e.target.dataset.d);
