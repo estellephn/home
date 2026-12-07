@@ -52,3 +52,16 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;st
 nav .on{color:var(--aqua-d);font-weight:600}
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--tx);color:#fff;padding:11px 20px;border-radius:22px;opacity:0;transition:.25s;pointer-events:none;max-width:90%;font-size:15px}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+.tiles{display:flex;flex-wrap:wrap;gap:10px;padding-top:6px}
+.tile{position:relative;background:var(--card);border-radius:16px;padding:13px 18px;font-weight:500;transition:transform .1s,background .15s}
+.tile:active{transform:scale(.93);background:#d9f1f1}
+.tile em{position:absolute;top:-7px;right:-5px;min-width:21px;height:21px;border-radius:11px;background:var(--aqua);color:#fff;font-size:12px;font-style:normal;font-weight:700;display:grid;place-items:center;padding:0 6px}
+.seg{display:flex;background:var(--card);border-radius:16px;padding:4px;margin:0 0 18px}
+.seg button{flex:1;background:none;padding:10px;border-radius:12px;color:var(--mut);font-weight:600;font-size:14px}
+.seg .on{background:#fff;color:var(--aqua-d);box-shadow:0 1px 5px #0a30381a}
+.st{background:var(--card);border-radius:20px;padding:16px;margin-bottom:10px}
+.st h3{margin:0 0 12px;font-size:17px;font-weight:600;display:flex;justify-content:space-between;gap:10px}
+.st h3 span{color:var(--mut)}
+.st .split{margin:0 0 12px;background:#fff}
+.st p{margin:0;display:flex;gap:18px;font-size:14px;color:var(--mut)}
+.st p b{color:var(--c);font-size:18px;margin-right:2px}

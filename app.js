@@ -8,7 +8,7 @@ const monday = s => { const d = parse(s); d.setDate(d.getDate() - ((d.getDay() +
 const fmt = (s, o) => parse(s).toLocaleDateString('fr-FR', o);
 const today = () => iso(new Date());
 
-let user = null, me = '', rows = [], tab = 'today', day = today(), week = monday(today());
+let user = null, me = '', rows = [], tab = 'today', day = today(), week = monday(today()), per = 30;
 
 const authors = () => [...new Set(rows.map(r => r.author).concat(me))].filter(Boolean).sort();
 const cls = a => 'u' + (authors().indexOf(a) % 2);
@@ -21,7 +21,7 @@ function toast(t) {
 }
 
 async function load() {
-  const { data, error } = await S.from('tasks').select('*').gte('day', addDays(today(), -180)).order('created_at');
+  const { data, error } = await S.from('tasks').select('*').gte('day', addDays(today(), -400)).order('created_at');
   if (error) return toast(error.message);
   rows = data; render();
 }
@@ -41,10 +41,19 @@ function score(l) {
   return `<div class="score">${A.map(a => `<div class="${cls(a)}"><big>${count(l, a)}</big><small>${esc(a)}</small></div>`).join('')}</div>
   <div class="split">${A.map(a => `<span class="${cls(a)}" style="flex:${count(l, a)}"></span>`).join('')}</div>`;
 }
+function tasks(list) {
+  const m = new Map();
+  for (const r of list) {
+    const k = r.label.trim().toLowerCase();
+    let t = m.get(k); if (!t) m.set(k, t = { key: k, label: r.label, total: 0, by: {} });
+    t.label = r.label; t.total++; t.by[r.author] = (t.by[r.author] || 0) + 1;
+  }
+  return [...m.values()].sort((x, y) => y.total - x.total || x.label.localeCompare(y.label));
+}
 function form(d) {
-  const sug = [...new Set(rows.map(r => r.label))].slice(-40);
-  return `<form class="add" data-d="${d}"><input list="sug" placeholder="J’ai fait… (ex. vaisselle)" maxlength="60" enterkeyhint="done" autocomplete="off"><button aria-label="Ajouter">+</button></form>
-  <datalist id="sug">${sug.map(s => `<option value="${esc(s)}">`).join('')}</datalist>`;
+  const n = on(d), T = tasks(rows);
+  const tiles = T.length ? `<h2>Touchez pour ajouter</h2><div class="tiles">${T.map(t => { const c = n.filter(r => r.label.trim().toLowerCase() === t.key).length; return `<button class="tile" data-l="${esc(t.label)}" data-d="${d}">${esc(t.label)}${c ? `<em>${c}</em>` : ''}</button>`; }).join('')}</div>` : '';
+  return tiles + `<h2>Nouvelle tâche</h2><form class="add" data-d="${d}"><input placeholder="J’ai fait… (ex. vaisselle)" maxlength="60" enterkeyhint="done" autocomplete="off"><button aria-label="Ajouter">+</button></form>`;
 }
 function list(l) {
   if (!l.length) return '<p class="empty">Rien pour l’instant</p>';
@@ -67,18 +76,25 @@ function render(force) {
   } else if (tab === 'day') {
     const l = on(day);
     v.innerHTML = `<div class="nav"><button data-dy="-1" aria-label="Jour précédent">‹</button><b>${fmt(day, { weekday: 'long', day: 'numeric', month: 'long' })}</b><button data-dy="1" aria-label="Jour suivant">›</button></div>` + score(l) + form(day) + '<h2>Tâches du jour</h2>' + list(l);
-  } else {
+  } else if (tab === 'week') {
     const days = [...Array(7)].map((_, i) => addDays(week, i)), wl = rows.filter(r => r.day >= week && r.day <= days[6]);
     const max = Math.max(1, ...days.map(d => on(d).length));
     v.innerHTML = `<div class="nav"><button data-wk="-7" aria-label="Semaine précédente">‹</button><b>Semaine du ${fmt(week, { day: 'numeric', month: 'long' })}</b><button data-wk="7" aria-label="Semaine suivante">›</button></div>` + score(wl) +
       days.map(d => { const l = on(d); return `<button class="wd ${d === today() ? 'now' : ''}" data-goto="${d}"><em>${fmt(d, { weekday: 'short' })}</em><div class="bar">${authors().map(a => `<span class="${cls(a)}" style="width:${count(l, a) / max * 100}%"></span>`).join('')}</div><strong>${l.length}</strong></button>`; }).join('');
+  } else {
+    const since = per ? addDays(today(), -per + 1) : '0000-00-00', l = rows.filter(r => r.day >= since), A = authors();
+    v.innerHTML = head('Par tâche', 'Qui fait quoi, et combien de fois') +
+      `<div class="seg">${[[7, '7 jours'], [30, '30 jours'], [0, 'Tout']].map(([n, t]) => `<button data-per="${n}" class="${per === n ? 'on' : ''}">${t}</button>`).join('')}</div>` +
+      (l.length ? tasks(l).map(t => `<div class="st"><h3>${esc(t.label)}<span>${t.total}×</span></h3><div class="split">${A.map(a => `<span class="${cls(a)}" style="flex:${t.by[a] || 0}"></span>`).join('')}</div><p>${A.map(a => `<span class="${cls(a)}"><b>${t.by[a] || 0}</b> ${esc(a)}</span>`).join('')}</p></div>`).join('') : '<p class="empty">Rien sur cette période</p>');
   }
 }
 
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-tab],[data-del],[data-dy],[data-wk],[data-goto],#out'); if (!t) return;
+  const t = e.target.closest('[data-tab],[data-l],[data-per],[data-del],[data-dy],[data-wk],[data-goto],#out'); if (!t) return;
   const d = t.dataset;
-  if (d.tab) { tab = d.tab; if (tab === 'day') day = today(); if (tab === 'week') week = monday(today()); window.scrollTo(0, 0); }
+  if (d.l !== undefined) return add(d.l, d.d);
+  if (d.per !== undefined) per = +d.per;
+  else if (d.tab) { tab = d.tab; if (tab === 'day') day = today(); if (tab === 'week') week = monday(today()); window.scrollTo(0, 0); }
   else if (d.del) { await S.from('tasks').delete().eq('id', d.del); return load(); }
   else if (d.dy) day = addDays(day, +d.dy);
   else if (d.wk) week = addDays(week, +d.wk);
