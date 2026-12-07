@@ -8,7 +8,7 @@ const monday = s => { const d = parse(s); d.setDate(d.getDate() - ((d.getDay() +
 const fmt = (s, o) => parse(s).toLocaleDateString('fr-FR', o);
 const today = () => iso(new Date());
 
-let user = null, me = '', rows = [], tab = 'today', day = today(), week = monday(today()), per = 30;
+let user = null, me = '', rows = [], tab = 'today', day = today(), week = monday(today()), per = 30, showAll = false;
 
 const authors = () => [...new Set(rows.map(r => r.author).concat(me))].filter(Boolean).sort();
 const cls = a => 'u' + (authors().indexOf(a) % 2);
@@ -51,9 +51,10 @@ function tasks(list) {
   return [...m.values()].sort((x, y) => y.total - x.total || x.label.localeCompare(y.label));
 }
 function form(d) {
-  const n = on(d), T = tasks(rows);
-  const tiles = T.length ? `<h2>Touchez pour ajouter</h2><div class="tiles">${T.map(t => { const c = n.filter(r => r.label.trim().toLowerCase() === t.key).length; return `<button class="tile" data-l="${esc(t.label)}" data-d="${d}">${esc(t.label)}${c ? `<em>${c}</em>` : ''}</button>`; }).join('')}</div>` : '';
-  return tiles + `<h2>Nouvelle tâche</h2><form class="add" data-d="${d}"><input placeholder="J’ai fait… (ex. vaisselle)" maxlength="60" enterkeyhint="done" autocomplete="off"><button aria-label="Ajouter">+</button></form>`;
+  const n = on(d), T = tasks(rows), LIM = 9;
+  const tile = (t, i) => { const c = n.filter(r => r.label.trim().toLowerCase() === t.key).length; return `<button class="tile${i >= LIM ? ' more' : ''}" data-l="${esc(t.label)}" data-d="${d}" data-q="${esc(t.key)}"><span>${esc(t.label)}</span>${c ? `<em>${c}</em>` : ''}</button>`; };
+  const tiles = T.length ? `<h2>Touchez pour ajouter</h2><div class="tiles${showAll ? ' all' : ''}" id="tiles">${T.map(tile).join('')}</div>${T.length > LIM ? `<button class="more-btn" data-more>${showAll ? 'Réduire' : 'Tout voir (' + T.length + ')'}</button>` : ''}` : '';
+  return tiles + `<h2>Nouvelle tâche</h2><form class="add" data-d="${d}"><input placeholder="Chercher ou ajouter une tâche…" maxlength="60" enterkeyhint="done" autocomplete="off"><button aria-label="Ajouter">+</button></form>`;
 }
 function list(l) {
   if (!l.length) return '<p class="empty">Rien pour l’instant</p>';
@@ -90,10 +91,11 @@ function render(force) {
 }
 
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-tab],[data-l],[data-per],[data-del],[data-dy],[data-wk],[data-goto],#out'); if (!t) return;
+  const t = e.target.closest('[data-tab],[data-l],[data-more],[data-per],[data-del],[data-dy],[data-wk],[data-goto],#out'); if (!t) return;
   const d = t.dataset;
-  if (d.l !== undefined) return add(d.l, d.d);
+  if (d.l !== undefined) { document.activeElement?.blur(); return add(d.l, d.d); }
   if (d.per !== undefined) per = +d.per;
+  else if (d.more !== undefined) showAll = !showAll;
   else if (d.tab) { tab = d.tab; if (tab === 'day') day = today(); if (tab === 'week') week = monday(today()); window.scrollTo(0, 0); }
   else if (d.del) { await S.from('tasks').delete().eq('id', d.del); return load(); }
   else if (d.dy) day = addDays(day, +d.dy);
@@ -101,6 +103,13 @@ document.addEventListener('click', async e => {
   else if (d.goto) { day = d.goto; tab = 'day'; }
   else if (t.id === 'out') { await S.auth.signOut(); user = null; }
   render(true);
+});
+
+document.addEventListener('input', e => {
+  if (!e.target.closest('form.add')) return;
+  const q = e.target.value.trim().toLowerCase(), box = $('#tiles'); if (!box) return;
+  box.classList.toggle('all', !!q || showAll);
+  box.querySelectorAll('.tile').forEach(b => b.hidden = !!q && !b.dataset.q.includes(q));
 });
 
 document.addEventListener('submit', async e => {
